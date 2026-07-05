@@ -2,13 +2,13 @@
 
 **A formulary-backed drug interaction screener and medication study engine — built by a certified pharmacy technician (CPhT).**
 
-Most interaction checkers are black boxes: they tell you *that* two drugs interact, but not *why* or *what to do about it*. RxSentinel takes the opposite approach. Every rule in its interaction set carries an explicit **mechanism** and a **management strategy**, so the tool teaches while it screens. It doubles as a PTCB-style quiz engine over a curated formulary of 125+ high-yield medications drawn from the Top 200.
+Most interaction checkers are black boxes: they tell you *that* two drugs interact, but not *why* or *what to do about it*. RxSentinel takes the opposite approach. Every rule in its interaction set carries an explicit **mechanism** and a **management strategy**, so the tool teaches while it screens. It doubles as a PTCB-style quiz engine over a curated formulary of 125+ high-yield medications drawn from the Top 200 (received inspo from rxtechexam.com).
 
 Zero dependencies. Pure Python standard library. Runs anywhere Python 3.10+ runs.
 
 ## Why I built this
 
-I worked as a pharmacy technician before starting a BA/MD program, and the interaction alerts we saw at the counter were usually severity flags with no reasoning attached. Techs and students memorize *pairs*; clinicians reason from *mechanisms*. RxSentinel encodes the reasoning layer directly into the data model — each of its 57 interaction rules is a small, reviewable clinical claim rather than an opaque database row.
+Currently working as a pharmacy technician, and the interaction alerts we saw at the counter were usually severity flags with no reasoning attached. Techs and students memorize *pairs*; clinicians reason from *mechanisms*. RxSentinel encodes the reasoning layer directly into the data model — each of its 57 interaction rules is a small, reviewable clinical claim rather than an opaque database row.
 
 ## Features
 
