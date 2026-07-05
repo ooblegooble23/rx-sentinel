@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rxsentinel"
+version = "0.1.0"
+description = "Formulary-backed drug interaction screener and Top-200 medication study engine, built by a CPhT."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ayan Ahmed" }]
+keywords = ["pharmacy", "drug-interactions", "PTCB", "medication-safety", "education"]
+classifiers = [
+    "Intended Audience :: Healthcare Industry",
+    "Intended Audience :: Education",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+]
+
+[project.scripts]
+rxsentinel = "rxsentinel.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+rxsentinel = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

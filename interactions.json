@@ -1,0 +1,12 @@
+"""RxSentinel — a formulary-backed drug interaction screener and Top-200 study engine.
+
+Built by a certified pharmacy technician (CPhT) to make interaction screening
+logic transparent and the Top-200 medication list actually learnable.
+"""
+
+__version__ = "0.1.0"
+
+from rxsentinel.formulary import Formulary
+from rxsentinel.interactions import InteractionEngine, InteractionHit
+
+__all__ = ["Formulary", "InteractionEngine", "InteractionHit", "__version__"]

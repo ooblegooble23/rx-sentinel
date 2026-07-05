@@ -1,0 +1,165 @@
+"""Quiz engine: generates PTCB-style questions from the formulary.
+
+Question modes:
+  - brand->generic     (what is the generic name for Lipitor?)
+  - generic->brand     (what is a brand name for atorvastatin?)
+  - drug->class        (what class is metformin?)
+  - class->drug        (which of these is a loop diuretic?)
+  - schedule           (what DEA schedule is oxycodone?)
+
+Includes a light spaced-repetition loop: items answered incorrectly are
+re-queued sooner than items answered correctly.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from typing import Callable, Optional
+
+from rxsentinel.formulary import Formulary, Medication
+
+MODES = ("brand-generic", "generic-brand", "drug-class", "class-drug", "schedule")
+
+
+@dataclass
+class Question:
+    prompt: str
+    choices: list[str]
+    answer_index: int
+    explanation: str
+
+    @property
+    def answer(self) -> str:
+        return self.choices[self.answer_index]
+
+
+@dataclass
+class QuizResult:
+    total: int = 0
+    correct: int = 0
+    missed: list[str] = field(default_factory=list)
+
+    @property
+    def score_pct(self) -> float:
+        return 100.0 * self.correct / self.total if self.total else 0.0
+
+
+def _primary_brand(med: Medication) -> str:
+    return med.brand.split("/")[0].strip()
+
+
+class QuizEngine:
+    def __init__(self, formulary: Optional[Formulary] = None,
+                 rng: Optional[random.Random] = None):
+        self.formulary = formulary or Formulary.load_default()
+        self.rng = rng or random.Random()
+
+    # ------------------------------------------------------------------
+    # question generators
+    # ------------------------------------------------------------------
+
+    def _distractors(self, correct: Medication, pool_key: Callable[[Medication], str],
+                     n: int = 3) -> list[str]:
+        correct_value = pool_key(correct)
+        pool = list({
+            pool_key(m)
+            for m in self.formulary.all()
+            if pool_key(m) and pool_key(m) != correct_value
+        })
+        self.rng.shuffle(pool)
+        return pool[:n]
+
+    def _assemble(self, prompt: str, correct_value: str, distractors: list[str],
+                  explanation: str) -> Question:
+        choices = distractors + [correct_value]
+        self.rng.shuffle(choices)
+        return Question(
+            prompt=prompt,
+            choices=choices,
+            answer_index=choices.index(correct_value),
+            explanation=explanation,
+        )
+
+    def make_question(self, mode: str, med: Optional[Medication] = None) -> Question:
+        if mode not in MODES:
+            raise ValueError(f"Unknown mode {mode!r}; expected one of {MODES}")
+        if med is None:
+            pool = (
+                self.formulary.controlled_substances()
+                if mode == "schedule"
+                else self.formulary.all()
+            )
+            med = self.rng.choice(pool)
+
+        if mode == "brand-generic":
+            return self._assemble(
+                prompt=f"What is the generic name for {_primary_brand(med)}?",
+                correct_value=med.generic,
+                distractors=self._distractors(med, lambda m: m.generic),
+                explanation=f"{_primary_brand(med)} = {med.generic} ({med.drug_class}).",
+            )
+        if mode == "generic-brand":
+            return self._assemble(
+                prompt=f"What is a brand name for {med.generic}?",
+                correct_value=_primary_brand(med),
+                distractors=self._distractors(med, _primary_brand),
+                explanation=f"{med.generic} is marketed as {med.brand}.",
+            )
+        if mode == "drug-class":
+            return self._assemble(
+                prompt=f"Which drug class does {med.generic} belong to?",
+                correct_value=med.drug_class,
+                distractors=self._distractors(med, lambda m: m.drug_class),
+                explanation=f"{med.generic}: {med.drug_class}. Indication: {med.indication}",
+            )
+        if mode == "class-drug":
+            same_class = {
+                m.generic for m in self.formulary.all()
+                if m.drug_class == med.drug_class
+            }
+            distractor_pool = list({
+                m.generic for m in self.formulary.all()
+                if m.generic not in same_class
+            })
+            self.rng.shuffle(distractor_pool)
+            return self._assemble(
+                prompt=f"Which of these medications is a {med.drug_class}?",
+                correct_value=med.generic,
+                distractors=distractor_pool[:3],
+                explanation=f"{med.generic} ({_primary_brand(med)}) is a {med.drug_class}.",
+            )
+        # schedule
+        schedules = ["C-II", "C-III", "C-IV", "C-V"]
+        correct = (med.schedule or "").split()[0]
+        if correct not in schedules:
+            correct = med.schedule or "C-II"
+        distractors = [s for s in schedules if s != correct][:3]
+        return self._assemble(
+            prompt=f"What DEA schedule is {med.generic} ({_primary_brand(med)})?",
+            correct_value=correct,
+            distractors=distractors,
+            explanation=f"{med.generic} is schedule {med.schedule}.",
+        )
+
+    # ------------------------------------------------------------------
+    # session loop with light spaced repetition
+    # ------------------------------------------------------------------
+
+    def build_deck(self, mode: str, size: int) -> list[Question]:
+        pool = (
+            self.formulary.controlled_substances()
+            if mode == "schedule"
+            else self.formulary.all()
+        )
+        meds = self.rng.sample(pool, k=min(size, len(pool)))
+        return [self.make_question(mode, med) for med in meds]
+
+    def grade(self, question: Question, chosen_index: int,
+              result: QuizResult) -> bool:
+        result.total += 1
+        if chosen_index == question.answer_index:
+            result.correct += 1
+            return True
+        result.missed.append(question.prompt)
+        return False
